@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>LLM Gateway</title>
+    <meta name="description" content="One interface and one API for every LLM provider you use." />
+    <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="/static/vendor/schibsted-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/static/css/app.css" />
+    <script src="/static/js/theme.js"></script>
+    <script src="/static/vendor/chart.umd.min.js" defer></script>
+    <script type="module" src="/static/js/app.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <div class="shell" id="shell" hidden>
+      <header class="sidebar">
+        <a class="brand" href="#/dashboard" aria-label="LLM Gateway, go to dashboard">
+          <svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true">
+            <path d="M5 14C13 14 13 5 23 5M5 14h18M5 14c8 0 8 9 18 9" />
+            <circle cx="5" cy="14" r="3" /><circle cx="23" cy="5" r="2.4" />
+            <circle cx="23" cy="14" r="2.4" /><circle cx="23" cy="23" r="2.4" />
+          </svg>
+          <span>LLM Gateway</span>
+        </a>
+        <button class="icon-button nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="nav" aria-label="Menu">
+          <svg class="icon" aria-hidden="true"><use href="/static/vendor/icons.svg#menu" /></svg>
+        </button>
+        <nav id="nav" aria-label="Main"></nav>
+      </header>
+      <main id="main" tabindex="-1"></main>
+    </div>
+    <div id="sign-in" hidden></div>
+    <div id="toasts" role="status" aria-live="polite"></div>
+    <noscript>LLM Gateway needs JavaScript. Turn it on in your browser and reload the page.</noscript>
+  </body>
+</html>

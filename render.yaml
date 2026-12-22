@@ -1,0 +1,33 @@
+# Render Blueprint: describes the service so that Render can set it up by itself.
+# In the Render Dashboard choose New > Blueprint and connect this repository.
+# This file holds no secrets. Add provider API keys in the Environment tab afterwards.
+
+services:
+  - type: web
+    name: multi-provider-llm-gateway
+    runtime: python
+    plan: free
+    region: singapore
+    buildCommand: pip install -r requirements.txt
+    # run.py listens on 0.0.0.0 and on the PORT that Render provides.
+    startCommand: python run.py
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.18
+      # Render creates these two once and keeps them. The first is your sign-in password.
+      - key: GATEWAY_ACCESS_TOKEN
+        generateValue: true
+      - key: ENCRYPTION_KEY
+        generateValue: true
+
+    # The free plan loses the database on every restart. To keep it, change the plan above
+    # to 0.5c-512mb, add DATA_DIR to envVars, and uncomment the disk:
+    #
+    #   - key: DATA_DIR
+    #     value: /var/data
+    #
+    # disk:
+    #   name: gateway-data
+    #   mountPath: /var/data
+    #   sizeGB: 1

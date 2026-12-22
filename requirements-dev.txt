@@ -1,0 +1,7 @@
+# Everything in requirements.txt, plus the tools for testing and checking the code.
+-r requirements.txt
+
+pytest==9.2.0
+httpx2==2.18.1  # used by FastAPI's test client
+ruff==0.17.8
+mypy==2.3.1

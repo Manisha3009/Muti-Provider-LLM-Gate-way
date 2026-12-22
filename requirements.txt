@@ -1,0 +1,20 @@
+# What the gateway needs to run. Vercel and Render install this file.
+# Needs Python 3.11 or newer. Exact versions, so every install matches the tested one.
+
+# Web server and API
+fastapi==0.168.3
+starlette==1.11.2
+uvicorn==0.54.0
+pydantic==2.14.4
+pydantic-settings==2.16.4
+python-dotenv==1.2.4
+tzdata==2026.6
+
+# Database: SQLite on your computer, PostgreSQL when hosted
+SQLAlchemy[asyncio]==2.1.10
+aiosqlite==0.22.1
+asyncpg==0.32.0
+
+# Provider calls and encryption
+httpx==0.29.0
+cryptography==51.0.1

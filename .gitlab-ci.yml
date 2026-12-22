@@ -1,0 +1,131 @@
+# Checks every push and merge request.
+#
+# There is no deploy job on purpose: Vercel is connected to this repository and deploys
+# each push by itself, so a second deployment from here would only compete with it.
+#
+# No CI/CD variables are needed. The tests use stand-in providers and throwaway databases.
+# The optional check-production job reads PRODUCTION_URL and GATEWAY_ACCESS_TOKEN.
+
+stages:
+  - install
+  - lint
+  - test
+  - build
+  - check
+
+workflow:
+  rules:
+    # One pipeline per change: for the merge request if there is one, else for the branch.
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+      when: never
+    - if: $CI_COMMIT_BRANCH
+
+variables:
+  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+  PIP_ROOT_USER_ACTION: ignore
+
+.python:
+  image: python:3.13-slim
+  cache:
+    key:
+      files:
+        - requirements.txt
+        - requirements-dev.txt
+    paths:
+      - .cache/pip
+  before_script:
+    - pip install --quiet -r requirements-dev.txt
+
+.postgres:
+  extends: .python
+  services:
+    - name: postgres:17-alpine
+      alias: postgres
+  variables:
+    POSTGRES_DB: gateway
+    # A throwaway database that only this job can reach, so it needs no password.
+    POSTGRES_HOST_AUTH_METHOD: trust
+
+install:
+  extends: .python
+  stage: install
+  script:
+    - pip check
+
+lint-python:
+  extends: .python
+  stage: lint
+  script:
+    - ruff check .
+    - ruff format --check .
+    - mypy app run.py index.py --ignore-missing-imports
+
+lint-javascript:
+  stage: lint
+  image: node:22-alpine
+  script:
+    - for file in $(find frontend/js -name '*.js'); do echo "$file"; node --check --input-type=module < "$file" || exit 1; done
+
+test-sqlite:
+  extends: .python
+  stage: test
+  script:
+    - python -m pytest --junitxml=report.xml
+  artifacts:
+    when: always
+    reports:
+      junit: report.xml
+
+test-postgresql:
+  extends: .postgres
+  stage: test
+  script:
+    - export TEST_DATABASE_URL="postgresql://postgres@postgres:5432/gateway"
+    - python -m pytest --junitxml=report.xml
+  artifacts:
+    when: always
+    reports:
+      junit: report.xml
+
+# Starts the app through index.py, as Vercel does, with only the runtime packages.
+build:
+  extends: .postgres
+  stage: build
+  before_script:
+    - pip install --quiet -r requirements.txt
+  script:
+    - python -m compileall -q app index.py run.py
+    - export VERCEL=1 DATABASE_URL="postgresql://postgres@postgres:5432/gateway"
+    - export GATEWAY_ACCESS_TOKEN="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+    - export ENCRYPTION_KEY="$(python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')"
+    - python -m uvicorn index:app --port 8000 --log-level warning > server.log 2>&1 & echo $! > server.pid
+    - sleep 8
+    - python scripts/check_gateway.py http://127.0.0.1:8000 --no-chat || (cat server.log; exit 1)
+  after_script:
+    - kill "$(cat server.pid)" || true
+
+# A checkout holds only committed files, so finding one of these means it was committed.
+no-secret-files:
+  stage: check
+  image: python:3.13-slim
+  script:
+    - found="$(find . \( -path ./.git -o -name '.*cache' \) -prune -o -type f \( -name '.env' -o -name '.env.*' ! -name '.env.example' -o -name '*.key' -o -name '*.pem' -o -name '*.db' -o -name '*.sqlite*' \) -print)"
+    - if [ -n "$found" ]; then echo "These files must not be in Git:"; echo "$found"; exit 1; fi
+    - echo "No secret files are committed."
+
+# Run this by hand after a deployment to test the live site and its providers.
+check-production:
+  extends: .python
+  stage: check
+  rules:
+    - if: $PRODUCTION_URL && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: manual
+      allow_failure: true
+  script:
+    - python scripts/check_gateway.py "$PRODUCTION_URL"
+
+# GitLab's own scan for keys inside files. Its report is a job artifact.
+include:
+  - template: Jobs/Secret-Detection.gitlab-ci.yml
